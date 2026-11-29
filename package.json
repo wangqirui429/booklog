@@ -1,0 +1,17 @@
+{
+  "name": "booklog-fullstack-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "个人书评与阅读记录站（BookLog）—— 全栈 CRUD + 业务闭环教学样板项目",
+  "scripts": {
+    "start": "node scripts/dev.js",
+    "dev": "node scripts/dev.js",
+    "backend": "node backend/src/server.js",
+    "frontend": "node frontend/dev-server.js",
+    "db:reset": "node backend/scripts/reset-db.js",
+    "test": "node --test backend/tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

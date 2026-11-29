@@ -1,0 +1,11 @@
+{
+  "name": "booklog-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BookLog 后端服务（RESTful API + SQLite + Token 鉴权）",
+  "scripts": {
+    "start": "node src/server.js",
+    "reset-db": "node scripts/reset-db.js",
+    "test": "node --test tests/api.test.js"
+  }
+}

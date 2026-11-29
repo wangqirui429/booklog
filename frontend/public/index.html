@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>笔迹 · 个人书评与阅读记录站</title>
+  <link rel="icon" href="./favicon.ico" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">📚</span>
+        <div>
+          <h1 class="brand-title">BookLog</h1>
+          <p class="brand-subtitle">个人书评与阅读记录站 · 全栈教学样板</p>
+        </div>
+      </div>
+
+      <div class="navbar-actions">
+        <!-- 教学专属实验开关：允许在前端强制暴露非本人记录的编辑/删除按钮，直观观察后端 403 越权拦截 -->
+        <label class="lab-switch" title="开启后将故意在他人书评上也显示【编辑/删除】按钮，点击即可在 Network 面板观察后端 HTTP 403 权限拦截！">
+          <input type="checkbox" id="debugForceButtons" />
+          <span>🧪 越权实验开关</span>
+        </label>
+
+        <!-- 未登录状态区 -->
+        <div id="guestArea" class="auth-area">
+          <button type="button" class="btn btn-outline" id="btnOpenLogin">登录 / 注册</button>
+        </div>
+
+        <!-- 已登录状态区 -->
+        <div id="userArea" class="auth-area hidden">
+          <span class="user-badge" id="currentUserBadge"></span>
+          <button type="button" class="btn btn-primary" id="btnNewBook">+ 新增阅读记录</button>
+          <button type="button" class="btn btn-ghost" id="btnLogout">退出</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- 视角切换 + 演示账号提示条 -->
+    <section class="scope-bar">
+      <div class="scope-tabs" role="tablist">
+        <button type="button" class="scope-tab active" data-scope="all" id="tabScopeAll">
+          🌍 书友广场（全部记录）
+        </button>
+        <button type="button" class="scope-tab" data-scope="mine" id="tabScopeMine">
+          📖 我的书架（仅看本人）
+        </button>
+      </div>
+      <div class="demo-tip" id="demoTipBar">
+        💡 预置演示账号：<code>alice / 123456</code> 与 <code>bob / 123456</code>（可切换登录体验“仅本人可改删”权限控制）
+      </div>
+    </section>
+
+    <!-- 阅读状态统计卡片（点击可快捷筛选） -->
+    <section class="stats-grid" aria-label="阅读状态统计">
+      <button type="button" class="stat-card active" data-status="">
+        <span class="stat-label">全部记录</span>
+        <strong class="stat-value" id="statTotal">0</strong>
+      </button>
+      <button type="button" class="stat-card stat-want" data-status="want">
+        <span class="stat-label">🌱 想读 (want)</span>
+        <strong class="stat-value" id="statWant">0</strong>
+      </button>
+      <button type="button" class="stat-card stat-reading" data-status="reading">
+        <span class="stat-label">🔖 在读 (reading)</span>
+        <strong class="stat-value" id="statReading">0</strong>
+      </button>
+      <button type="button" class="stat-card stat-read" data-status="read">
+        <span class="stat-label">✅ 已读 (read)</span>
+        <strong class="stat-value" id="statRead">0</strong>
+      </button>
+    </section>
+
+    <!-- 筛选与搜索工具栏 -->
+    <section class="filter-bar">
+      <form id="filterForm" class="filter-form">
+        <div class="filter-group">
+          <label for="filterStatus">阅读状态</label>
+          <select id="filterStatus" class="input-control">
+            <option value="">全部状态</option>
+            <option value="want">🌱 想读</option>
+            <option value="reading">🔖 在读</option>
+            <option value="read">✅ 已读</option>
+          </select>
+        </div>
+
+        <div class="filter-group filter-keyword">
+          <label for="filterKeyword">关键词检索</label>
+          <input
+            type="search"
+            id="filterKeyword"
+            class="input-control"
+            placeholder="输入书名、作者或书评内容关键词..."
+          />
+        </div>
+
+        <div class="filter-buttons">
+          <button type="submit" class="btn btn-primary">查询筛选</button>
+          <button type="button" class="btn btn-ghost" id="btnResetFilter">重置</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 书评列表容器 -->
+    <section aria-live="polite">
+      <div id="bookList" class="book-grid"></div>
+      <div id="emptyState" class="empty-state hidden">
+        <p class="empty-icon">📭</p>
+        <h3 id="emptyTitle">暂无匹配的阅读记录</h3>
+        <p id="emptyDesc">试试调整筛选条件，或点击右上角新增第一条阅读笔记吧！</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 弹窗 1：登录 / 注册 ==================== -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" id="tabModeLogin">账号登录</button>
+          <button type="button" class="auth-tab" id="tabModeRegister">新用户注册</button>
+        </div>
+        <button type="button" class="modal-close" data-close="authModal" aria-label="关闭">&times;</button>
+      </div>
+
+      <form id="authForm" class="modal-body">
+        <div class="form-field">
+          <label for="authUsername">用户名 <span class="req">*</span></label>
+          <input
+            type="text"
+            id="authUsername"
+            class="input-control"
+            placeholder="3~20 位字母、数字或下划线"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-field hidden" id="nicknameFieldWrap">
+          <label for="authNickname">显示昵称</label>
+          <input
+            type="text"
+            id="authNickname"
+            class="input-control"
+            placeholder="选填，例如：阿哲爱读书"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="authPassword">密码 <span class="req">*</span></label>
+          <input
+            type="password"
+            id="authPassword"
+            class="input-control"
+            placeholder="6~32 位密码"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <!-- 快捷填入测试账号按钮（仅登录态展示） -->
+        <div class="quick-demo-box" id="quickDemoBox">
+          <span>一键填入演示账号：</span>
+          <button type="button" class="chip-btn" data-demo-user="alice">填入 alice</button>
+          <button type="button" class="chip-btn" data-demo-user="bob">填入 bob</button>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="authModal">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnAuthSubmit">立即登录</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：新增 / 编辑阅读记录 ==================== -->
+  <div class="modal-backdrop hidden" id="bookFormModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="bookFormTitle">新增阅读记录</h2>
+        <button type="button" class="modal-close" data-close="bookFormModal" aria-label="关闭">&times;</button>
+      </div>
+
+      <form id="bookForm" class="modal-body">
+        <input type="hidden" id="bookIdInput" />
+
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="bookTitleInput">书名 <span class="req">*</span></label>
+            <input
+              type="text"
+              id="bookTitleInput"
+              class="input-control"
+              placeholder="例如：代码整洁之道"
+              maxlength="120"
+              required
+            />
+          </div>
+          <div class="form-field">
+            <label for="bookAuthorInput">作者 <span class="req">*</span></label>
+            <input
+              type="text"
+              id="bookAuthorInput"
+              class="input-control"
+              placeholder="例如：Robert C. Martin"
+              maxlength="80"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="bookStatusInput">阅读状态 <span class="req">*</span></label>
+            <select id="bookStatusInput" class="input-control" required>
+              <option value="want">🌱 想读 (want)</option>
+              <option value="reading">🔖 在读 (reading)</option>
+              <option value="read" selected>✅ 已读 (read)</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="bookRatingInput">个人评分 <span id="ratingRequiredMark" class="req">*</span></label>
+            <select id="bookRatingInput" class="input-control">
+              <option value="">暂不评分（仅想读/在读可选）</option>
+              <option value="5" selected>★★★★★ (5分 · 力荐)</option>
+              <option value="4">★★★★☆ (4分 · 推荐)</option>
+              <option value="3">★★★☆☆ (3分 · 还行)</option>
+              <option value="2">★★☆☆☆ (2分 · 较差)</option>
+              <option value="1">★☆☆☆☆ (1分 · 踩雷)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="bookReviewInput">书评 / 阅读笔记</label>
+          <textarea
+            id="bookReviewInput"
+            class="input-control textarea-control"
+            rows="5"
+            maxlength="5000"
+            placeholder="记录你的核心收获、金句摘录或吐槽..."
+          ></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="bookFormModal">取消</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveBook">保存记录</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：书评详情查看 ==================== -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">📖 阅读记录详情</h2>
+        <button type="button" class="modal-close" data-close="detailModal" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body" id="detailModalContent"></div>
+    </div>
+  </div>
+
+  <!-- 顶部浮动消息通知（展示接口返回信息与 HTTP 状态码） -->
+  <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

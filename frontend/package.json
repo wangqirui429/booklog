@@ -1,0 +1,9 @@
+{
+  "name": "booklog-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BookLog 前端静态开发服务器（原生 ES Modules 模块化架构）",
+  "scripts": {
+    "start": "node dev-server.js"
+  }
+}
